@@ -1,0 +1,140 @@
+        
+
+        .home-page {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #000000 0%, #1e3a8a 60%, #3b82f6 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px;
+        }
+
+    .home-page .container {
+            max-width: 1000px;
+            width: 100%;
+        }
+
+    .home-page .header {
+            text-align: center;
+            margin-bottom: 50px;
+            color: white;
+        }
+
+    .home-page .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+    .home-page .header p {
+            font-size: 1.25rem;
+            opacity: 0.9;
+        }
+
+    .home-page .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 30px;
+        }
+
+    .home-page .card {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
+
+    .home-page .card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+        }
+
+    .home-page .card-icon {
+            width: 80px;
+            height: 80px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 24px;
+        }
+
+    .home-page .card-icon.notebook {
+    background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+}
+
+    .home-page .card-icon.canvas {
+    background: linear-gradient(135deg, #3b82f6 0%, #1e3a8a 100%);
+}
+
+    .home-page .card h2 {
+            font-size: 1.5rem;
+            margin-bottom: 12px;
+            color: #1e293b;
+        }
+
+    .home-page .card p {
+            color: #64748b;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+    .home-page .card-features {
+            list-style: none;
+            margin-bottom: 24px;
+        }
+
+    .home-page .card-features li {
+            padding: 8px 0;
+            padding-left: 28px;
+            position: relative;
+            color: #475569;
+        }
+
+    .home-page .card-features li::before {
+    content: "✓";
+    position: absolute;
+    left: 0;
+    color: #3b82f6;
+    font-weight: bold;
+}
+
+    .home-page .card-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+    color: white;
+            padding: 14px 28px;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+    .home-page .card:hover .card-btn {
+            transform: translateX(5px);
+        }
+
+    .home-page .footer {
+            margin-top: 50px;
+            text-align: center;
+            color: white;
+            opacity: 0.8;
+        }
+
+        @media (max-width: 500px) {
+    .home-page .cards {
+                grid-template-columns: 1fr;
+            }
+            
+    .home-page .header h1 {
+                font-size: 1.75rem;
+            }
+        }

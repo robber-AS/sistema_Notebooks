@@ -3,10 +3,10 @@ const pool = require('../config/db');
 
 const router = express.Router();
 
-// Coluna "status" computada via CASE (MySQL não permite CURDATE() em coluna gerada)
+// Coluna "status" computada via CASE (MySQL não permite CURRENT_DATE em coluna gerada)
 const STATUS_CASE = `CASE
         WHEN e.data_devolucao IS NOT NULL THEN 'Devolvido'
-        WHEN e.data_prevista_devolucao < CURDATE() THEN 'Atrasado'
+        WHEN e.data_prevista_devolucao < CURRENT_DATE THEN 'Atrasado'
         ELSE 'Pendente'
     END`;
 

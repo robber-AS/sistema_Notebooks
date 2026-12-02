@@ -12,6 +12,8 @@ const teacherRoutes = require('./routes/teachers');
 const loanRoutes = require('./routes/loans');
 const returnRoutes = require('./routes/returns');
 const reportRoutes = require('./routes/reports');
+const itemRoutes = require('./routes/items');
+const itemLoanRoutes = require('./routes/itemLoans');
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -26,20 +28,17 @@ app.use(express.json());
 // ============================================================
 app.get('/api/test', async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT 1 AS ok');
+    await pool.query('SELECT 1 AS ok');
     const [tabelas] = await pool.query(
-      `SELECT TABLE_NAME AS tabela, TABLE_ROWS AS registros
-       FROM information_schema.TABLES
-       WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN
-         ('usuarios','professores','notebooks','emprestimos','devolucoes','manutencoes')
-       ORDER BY TABLE_NAME`,
-      [process.env.DB_NAME || 'sistema_notebooks']
+      `SELECT table_name AS tabela
+       FROM information_schema.tables
+       WHERE table_schema = 'public' AND table_name IN
+         ('usuarios','professores','notebooks','emprestimos','devolucoes','manutencoes','itens','emprestimos_itens')
+       ORDER BY table_name`
     );
     res.json({
       status: 'ok',
-      mensagem: 'Conexão com o banco de dados MySQL realizada com sucesso!',
-      banco: process.env.DB_NAME || 'sistema_notebooks',
-      php_version: null,
+      mensagem: 'Conexão com o Supabase (PostgreSQL) realizada com sucesso!',
       node_version: process.version,
       tabelas,
     });
@@ -61,6 +60,8 @@ app.use('/api/teachers', authenticate, teacherRoutes);
 app.use('/api/loans', authenticate, loanRoutes);
 app.use('/api/returns', authenticate, returnRoutes);
 app.use('/api/reports', authenticate, reportRoutes);
+app.use('/api/items', authenticate, itemRoutes);
+app.use('/api/item-loans', authenticate, itemLoanRoutes);
 
 // ============================================================
 // ROTA 404

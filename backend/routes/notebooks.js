@@ -140,7 +140,7 @@ router.put('/:id', async (req, res) => {
 
     for (const [chave, valor] of Object.entries(novosValores)) {
       if (valor !== undefined) {
-        colunas.push(`\`${chave}\` = ?`);
+        colunas.push(`"${chave}" = ?`);
         valores.push(valor);
       }
     }

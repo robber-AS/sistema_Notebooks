@@ -5,7 +5,7 @@ const router = express.Router();
 
 const STATUS_CASE = `CASE
         WHEN e.data_devolucao IS NOT NULL THEN 'Devolvido'
-        WHEN e.data_prevista_devolucao < CURDATE() THEN 'Atrasado'
+        WHEN e.data_prevista_devolucao < CURRENT_DATE THEN 'Atrasado'
         ELSE 'Pendente'
     END`;
 
@@ -33,17 +33,36 @@ router.get('/', async (req, res) => {
                 AND n.estado NOT IN ('Em Manutenção', 'Baixado', 'Ruim')
                 AND n.id NOT IN (SELECT notebook_id FROM emprestimos WHERE data_devolucao IS NULL)
              ) AS notebooks_disponiveis,
-             (SELECT COUNT(*) FROM emprestimos WHERE data_devolucao IS NULL) AS notebooks_emprestados`
+             (SELECT COUNT(*) FROM emprestimos WHERE data_devolucao IS NULL) AS notebooks_emprestados,
+             (SELECT COUNT(*) FROM itens WHERE ativo = 1) AS total_itens,
+             (SELECT COUNT(*) FROM itens i
+              WHERE i.ativo = 1
+                AND i.estado NOT IN ('Em Manutenção', 'Baixado', 'Ruim')
+                AND i.id NOT IN (SELECT item_id FROM emprestimos_itens WHERE data_devolucao IS NULL)
+             ) AS itens_disponiveis,
+             (SELECT COUNT(*) FROM emprestimos_itens WHERE data_devolucao IS NULL) AS itens_emprestados,
+             (SELECT COUNT(*) FROM emprestimos WHERE data_devolucao IS NULL AND data_prevista_devolucao < CURRENT_DATE)
+             + (SELECT COUNT(*) FROM emprestimos_itens WHERE data_devolucao IS NULL AND data_prevista_devolucao < CURRENT_DATE)
+               AS total_atrasados`
         );
 
         const [recentes] = await pool.query(
-          `SELECT e.id, ${STATUS_CASE} AS status, e.data_saida,
-                  CONCAT(n.marca, ' ', n.modelo) AS notebook_nome,
-                  p.nome AS professor_nome
-           FROM emprestimos e
-           INNER JOIN notebooks n ON n.id = e.notebook_id
-           INNER JOIN professores p ON p.id = e.professor_id
-           ORDER BY e.id DESC
+          `SELECT * FROM (
+             SELECT e.id, 'Notebook' AS tipo, ${STATUS_CASE} AS status, e.data_saida,
+                    CONCAT(n.marca, ' ', n.modelo) AS notebook_nome,
+                    p.nome AS professor_nome
+             FROM emprestimos e
+             INNER JOIN notebooks n ON n.id = e.notebook_id
+             INNER JOIN professores p ON p.id = e.professor_id
+             UNION ALL
+             SELECT e.id, 'Item' AS tipo, ${STATUS_CASE} AS status, e.data_saida,
+                    i.nome AS notebook_nome,
+                    p.nome AS professor_nome
+             FROM emprestimos_itens e
+             INNER JOIN itens i ON i.id = e.item_id
+             INNER JOIN professores p ON p.id = e.professor_id
+           ) x
+           ORDER BY data_saida DESC, id DESC
            LIMIT 5`
         );
 
@@ -80,12 +99,12 @@ router.get('/', async (req, res) => {
                   p.telefone AS telefone_professor,
                   e.data_saida,
                   e.data_prevista_devolucao,
-                  DATEDIFF(CURDATE(), e.data_prevista_devolucao) AS dias_atraso
+                  (CURRENT_DATE - e.data_prevista_devolucao) AS dias_atraso
            FROM emprestimos e
            INNER JOIN notebooks n ON n.id = e.notebook_id
            INNER JOIN professores p ON p.id = e.professor_id
            WHERE e.data_devolucao IS NULL
-             AND e.data_prevista_devolucao < CURDATE()
+             AND e.data_prevista_devolucao < CURRENT_DATE
            ORDER BY dias_atraso DESC`
         );
         return res.json({ success: true, data: rows });
@@ -94,12 +113,12 @@ router.get('/', async (req, res) => {
       // ============================================================
       case 'atividade_mensal': {
         const [rows] = await pool.query(
-          `SELECT DATE_FORMAT(data_saida, '%m/%Y') AS mes_ano,
-                  YEAR(data_saida) AS ano,
-                  MONTH(data_saida) AS mes,
+          `SELECT to_char(data_saida, 'MM/YYYY') AS mes_ano,
+                  EXTRACT(YEAR FROM data_saida)::int AS ano,
+                  EXTRACT(MONTH FROM data_saida)::int AS mes,
                   COUNT(*) AS total_emprestimos
            FROM emprestimos
-           GROUP BY YEAR(data_saida), MONTH(data_saida), DATE_FORMAT(data_saida, '%m/%Y')
+           GROUP BY 1, 2, 3
            ORDER BY ano DESC, mes DESC
            LIMIT 12`
         );
@@ -108,7 +127,13 @@ router.get('/', async (req, res) => {
 
       // ============================================================
       case 'condicao': {
-        const [rows] = await pool.query('SELECT condicao, COUNT(*) AS total FROM devolucoes GROUP BY condicao');
+        const [rows] = await pool.query(
+          `SELECT condicao, COUNT(*) AS total FROM (
+             SELECT condicao FROM devolucoes
+             UNION ALL
+             SELECT condicao_devolucao FROM emprestimos_itens WHERE data_devolucao IS NOT NULL AND condicao_devolucao IS NOT NULL
+           ) c GROUP BY condicao`
+        );
         return res.json({ success: true, data: rows });
       }
 
@@ -120,7 +145,7 @@ router.get('/', async (req, res) => {
                   ${STATUS_CASE} AS status,
                   CONCAT(n.marca, ' ', n.modelo) AS notebook_nome,
                   p.nome AS professor_nome,
-                  DATEDIFF(COALESCE(e.data_devolucao, CURDATE()), e.data_saida) AS dias_duracao
+                  (COALESCE(e.data_devolucao, CURRENT_DATE) - e.data_saida) AS dias_duracao
            FROM emprestimos e
            INNER JOIN notebooks n ON n.id = e.notebook_id
            INNER JOIN professores p ON p.id = e.professor_id

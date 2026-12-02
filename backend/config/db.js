@@ -1,18 +1,56 @@
 require('dotenv').config();
 
-const mysql = require('mysql2/promise');
+const { Pool, types } = require('pg');
 
-// Cria pool de conexões com o MySQL
-const pool = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  port: parseInt(process.env.DB_PORT || '3306', 10),
-  database: process.env.DB_NAME || 'sistema_notebooks',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASS || '',
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
-  charset: 'utf8mb4',
+// DATE -> string 'YYYY-MM-DD' (evita deslocamento de fuso ao virar objeto Date)
+types.setTypeParser(1082, (v) => v);
+// BIGINT (COUNT, etc.) e NUMERIC -> number
+types.setTypeParser(20, (v) => parseInt(v, 10));
+types.setTypeParser(1700, (v) => parseFloat(v));
+
+if (!process.env.DATABASE_URL) {
+  console.error('DATABASE_URL não definida. Copie .env.example para .env e informe a string de conexão do Supabase.');
+}
+
+// Conexão com o Postgres do Supabase (Project Settings > Database > Connection string)
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DB_SSL === 'false' ? false : { rejectUnauthorized: false },
+  max: 10,
 });
 
-module.exports = pool;
+// ------------------------------------------------------------
+// Camada de compatibilidade: mantém a API usada nas rotas
+//   const [rows] = await pool.query('... WHERE id = ?', [id])
+//   const [result] = await pool.query('INSERT ...')  -> result.insertId
+// ------------------------------------------------------------
+const toPg = (sql) => {
+  let i = 0;
+  return sql.replace(/\?/g, () => '$' + ++i);
+};
+
+async function run(client, sql, params = []) {
+  const isInsert = /^\s*INSERT/i.test(sql);
+  const text = toPg(sql) + (isInsert && !/RETURNING/i.test(sql) ? ' RETURNING id' : '');
+  const res = await client.query(text, params);
+  if (/^\s*(INSERT|UPDATE|DELETE)/i.test(sql)) {
+    return [{ insertId: res.rows[0] ? res.rows[0].id : undefined, affectedRows: res.rowCount }];
+  }
+  return [res.rows];
+}
+
+module.exports = {
+  query: (sql, params) => run(pool, sql, params),
+  async getConnection() {
+    const client = await pool.connect();
+    return {
+      query: (sql, params) => run(client, sql, params),
+      beginTransaction: () => client.query('BEGIN'),
+      commit: () => client.query('COMMIT'),
+      rollback: () => client.query('ROLLBACK'),
+      release: () => client.release(),
+    };
+  },
+  end: () => pool.end(),
+  raw: pool,
+};

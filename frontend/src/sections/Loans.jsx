@@ -1,0 +1,171 @@
+import { useEffect, useState } from 'react';
+import API from '../api';
+import Modal from '../components/Modal';
+import ReturnModal from '../components/ReturnModal';
+import { PlusIcon, ReturnIcon, SearchIcon, TrashIcon } from '../components/Icons';
+import { formatDate, getStatus, getStatusLabel, todayISO } from '../utils/format';
+
+function LoanForm({ onClose, onSaved }) {
+  const [notebooks, setNotebooks] = useState([]);
+  const [teachers, setTeachers] = useState([]);
+  const today = todayISO();
+  const nextWeek = new Date();
+  nextWeek.setDate(nextWeek.getDate() + 7);
+  const [form, setForm] = useState({ notebook_id: '', professor_id: '', data_saida: today, data_prevista_devolucao: nextWeek.toISOString().split('T')[0] });
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  useEffect(() => {
+    Promise.all([API.getNotebooks(true), API.getTeachers()])
+      .then(([n, t]) => {
+        setNotebooks(n.data);
+        setTeachers(t.data.filter((x) => x.ativo == 1));
+      })
+      .catch((error) => alert('❌ Erro ao carregar opções: ' + error.message));
+  }, []);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    try {
+      await API.createLoan({
+        notebook_id: parseInt(form.notebook_id),
+        professor_id: parseInt(form.professor_id),
+        data_saida: form.data_saida,
+        data_prevista_devolucao: form.data_prevista_devolucao,
+      });
+      alert('✅ Empréstimo registrado com sucesso');
+      onClose();
+      onSaved();
+    } catch (error) {
+      alert('❌ ' + error.message);
+    }
+  };
+
+  return (
+    <form onSubmit={submit}>
+      <div className="form-group">
+        <label htmlFor="loanNotebook">Notebook</label>
+        <select id="loanNotebook" required value={form.notebook_id} onChange={set('notebook_id')}>
+          <option value="">Selecione um notebook</option>
+          {notebooks.map((n) => (
+            <option key={n.id} value={n.id}>{n.marca} {n.modelo} ({n.patrimonio})</option>
+          ))}
+        </select>
+      </div>
+      <div className="form-group">
+        <label htmlFor="loanTeacher">Professor</label>
+        <select id="loanTeacher" required value={form.professor_id} onChange={set('professor_id')}>
+          <option value="">Selecione um professor</option>
+          {teachers.map((t) => (
+            <option key={t.id} value={t.id}>{t.nome}</option>
+          ))}
+        </select>
+      </div>
+      <div className="form-group">
+        <label htmlFor="loanDate">Data de Saída</label>
+        <input id="loanDate" type="date" required min={today} value={form.data_saida} onChange={set('data_saida')} />
+      </div>
+      <div className="form-group">
+        <label htmlFor="returnDate">Data Prevista de Devolução</label>
+        <input id="returnDate" type="date" required min={today} value={form.data_prevista_devolucao} onChange={set('data_prevista_devolucao')} />
+      </div>
+      <div className="form-actions">
+        <button type="button" className="btn btn-secondary" onClick={onClose}>Cancelar</button>
+        <button type="submit" className="btn btn-primary">Registrar Empréstimo</button>
+      </div>
+    </form>
+  );
+}
+
+export default function Loans({ store, refresh, askDelete }) {
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('all');
+  const [newOpen, setNewOpen] = useState(false);
+  const [returning, setReturning] = useState(null);
+
+  const term = search.toLowerCase();
+  const loans = store.loans.filter(
+    (l) =>
+      (!term ||
+        (l.notebook_nome || '').toLowerCase().includes(term) ||
+        (l.professor_nome || '').toLowerCase().includes(term) ||
+        String(l.id).includes(term)) &&
+      (status === 'all' || getStatus(l) === status)
+  );
+
+  return (
+    <section className="content-section active">
+      <div className="section-header">
+        <h2>Gerenciar Empréstimos</h2>
+        <button className="btn btn-primary" onClick={() => setNewOpen(true)}>
+          <PlusIcon /> Novo Empréstimo
+        </button>
+      </div>
+
+      <div className="filters-bar">
+        <div className="search-box">
+          <SearchIcon />
+          <input type="text" placeholder="Buscar empréstimos..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <select className="filter-select" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="all">Todos os Status</option>
+          <option value="pending">Pendentes</option>
+          <option value="returned">Devolvidos</option>
+          <option value="overdue">Atrasados</option>
+        </select>
+      </div>
+
+      <div className="table-container">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>ID</th><th>Notebook</th><th>Professor</th><th>Data Saída</th><th>Data Prevista</th><th>Data Devolução</th><th>Status</th><th>Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loans.map((l) => {
+              const s = getStatus(l);
+              const returned = !!l.data_devolucao;
+              return (
+                <tr key={l.id}>
+                  <td>{l.id}</td>
+                  <td>{l.notebook_nome || 'N/A'}</td>
+                  <td>{l.professor_nome || 'N/A'}</td>
+                  <td>{formatDate(l.data_saida)}</td>
+                  <td>{formatDate(l.data_prevista_devolucao)}</td>
+                  <td>{formatDate(l.data_devolucao)}</td>
+                  <td><span className={'badge badge-' + s}>{getStatusLabel(s)}</span></td>
+                  <td>
+                    <div className="table-actions">
+                      {!returned && (
+                        <button className="btn-icon return" title="Devolver" onClick={() => setReturning(l)}>
+                          <ReturnIcon size={18} />
+                        </button>
+                      )}
+                      <button
+                        className="btn-icon delete"
+                        title="Excluir"
+                        disabled={returned}
+                        style={returned ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
+                        onClick={() =>
+                          askDelete('Tem certeza que deseja excluir este registro de empréstimo?', () => API.deleteLoan(l.id), 'Empréstimo excluído com sucesso')
+                        }
+                      >
+                        <TrashIcon />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {loans.length === 0 && <p className="empty-state">Nenhum empréstimo registrado</p>}
+      </div>
+
+      <Modal open={newOpen} title="Novo Empréstimo" onClose={() => setNewOpen(false)}>
+        <LoanForm onClose={() => setNewOpen(false)} onSaved={refresh} />
+      </Modal>
+      <ReturnModal loan={returning} onClose={() => setReturning(null)} onSaved={refresh} />
+    </section>
+  );
+}
