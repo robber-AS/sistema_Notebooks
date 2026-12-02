@@ -16,7 +16,7 @@ if (!process.env.DATABASE_URL) {
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.DB_SSL === 'false' ? false : { rejectUnauthorized: false },
-  max: 10,
+  max: process.env.VERCEL ? 1 : 10, // serverless: 1 conexão por instância
 });
 
 // ------------------------------------------------------------

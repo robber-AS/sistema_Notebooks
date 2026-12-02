@@ -71,14 +71,19 @@ app.use((req, res) => {
 });
 
 // ============================================================
-// INFORMAÇÃO DE INICIALIZAÇÃO
+// INICIALIZAÇÃO
+// Na Vercel o app roda como função serverless (exportado abaixo);
+// localmente sobe o servidor normalmente na porta configurada.
 // ============================================================
-app.listen(PORT, () => {
-  console.log('==============================================');
-  console.log('SISTEMA DE EMPRÉSTIMO DE NOTEBOOKS - BACKEND');
-  console.log('==============================================');
-  console.log(`Servidor rodando em: http://localhost:${PORT}`);
-  console.log(`Teste de conexão:    http://localhost:${PORT}/api/test`);
-  console.log(`Frontend:            abra home.html no navegador`);
-  console.log('==============================================');
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log('==============================================');
+    console.log('SISTEMA DE EMPRÉSTIMO DE NOTEBOOKS - BACKEND');
+    console.log('==============================================');
+    console.log(`Servidor rodando em: http://localhost:${PORT}`);
+    console.log(`Teste de conexão:    http://localhost:${PORT}/api/test`);
+    console.log('==============================================');
+  });
+}
+
+module.exports = app;
