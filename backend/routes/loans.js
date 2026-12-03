@@ -1,5 +1,6 @@
 const express = require('express');
 const pool = require('../config/db');
+const { INDISPONIVEIS } = require('./items');
 
 const router = express.Router();
 
@@ -55,7 +56,7 @@ router.get('/', async (req, res) => {
 
 // POST /api/loans  { notebook_id, professor_id, data_saida, data_prevista_devolucao }
 router.post('/', async (req, res) => {
-  const { notebook_id, professor_id, data_saida, data_prevista_devolucao, observacoes } = req.body || {};
+  const { notebook_id, professor_id, data_saida, data_prevista_devolucao, observacoes, itens } = req.body || {};
 
   if (!notebook_id || !professor_id || !data_saida || !data_prevista_devolucao) {
     return res.status(400).json({ success: false, message: 'Notebook, professor, data de saída e data prevista são obrigatórios.' });
@@ -92,14 +93,55 @@ router.post('/', async (req, res) => {
       return res.status(404).json({ success: false, message: 'Professor não encontrado.' });
     }
 
-    const [result] = await pool.query(
-      `INSERT INTO emprestimos
-         (notebook_id, professor_id, data_saida, data_prevista_devolucao, observacoes)
-       VALUES (?, ?, ?, ?, ?)`,
-      [notebook_id, professor_id, data_saida, data_prevista_devolucao, observacoes || null]
-    );
+    // Itens adicionais (ex.: controle remoto) emprestados junto com o notebook
+    const itemIds = [...new Set((Array.isArray(itens) ? itens : []).map((v) => parseInt(v)).filter(Boolean))];
+    for (const itemId of itemIds) {
+      const [rows] = await pool.query('SELECT id, nome, estado, ativo FROM itens WHERE id = ?', [itemId]);
+      if (rows.length === 0) {
+        return res.status(404).json({ success: false, message: `Item #${itemId} não encontrado.` });
+      }
+      if (!rows[0].ativo || INDISPONIVEIS.includes(rows[0].estado)) {
+        return res.status(400).json({ success: false, message: `Item "${rows[0].nome}" não está disponível para empréstimo.` });
+      }
+      const [abertos] = await pool.query('SELECT id FROM emprestimos_itens WHERE item_id = ? AND data_devolucao IS NULL', [itemId]);
+      if (abertos.length > 0) {
+        return res.status(400).json({ success: false, message: `Item "${rows[0].nome}" já está emprestado.` });
+      }
+    }
 
-    res.status(201).json({ success: true, message: 'Empréstimo registrado com sucesso', data: { id: result.insertId } });
+    // Transação: notebook + todos os itens, ou nada
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+
+      const [result] = await connection.query(
+        `INSERT INTO emprestimos
+           (notebook_id, professor_id, data_saida, data_prevista_devolucao, observacoes)
+         VALUES (?, ?, ?, ?, ?)`,
+        [notebook_id, professor_id, data_saida, data_prevista_devolucao, observacoes || null]
+      );
+
+      for (const itemId of itemIds) {
+        await connection.query(
+          `INSERT INTO emprestimos_itens
+             (item_id, professor_id, data_saida, data_prevista_devolucao, observacoes)
+           VALUES (?, ?, ?, ?, ?)`,
+          [itemId, professor_id, data_saida, data_prevista_devolucao, `Emprestado junto com o empréstimo de notebook #${result.insertId}`]
+        );
+      }
+
+      await connection.commit();
+      res.status(201).json({
+        success: true,
+        message: 'Empréstimo registrado com sucesso',
+        data: { id: result.insertId, itens: itemIds.length },
+      });
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
   } catch (error) {
     console.error('Erro ao criar empréstimo:', error.message);
     res.status(500).json({ success: false, message: 'Erro interno no servidor.' });

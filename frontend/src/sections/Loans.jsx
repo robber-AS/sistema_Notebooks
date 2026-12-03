@@ -12,13 +12,18 @@ function LoanForm({ onClose, onSaved }) {
   const nextWeek = new Date();
   nextWeek.setDate(nextWeek.getDate() + 7);
   const [form, setForm] = useState({ notebook_id: '', professor_id: '', data_saida: today, data_prevista_devolucao: nextWeek.toISOString().split('T')[0] });
+  const [items, setItems] = useState([]);
+  const [selectedItems, setSelectedItems] = useState([]);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const toggleItem = (id) =>
+    setSelectedItems((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   useEffect(() => {
-    Promise.all([API.getNotebooks(true), API.getTeachers()])
-      .then(([n, t]) => {
+    Promise.all([API.getNotebooks(true), API.getTeachers(), API.getItems(true)])
+      .then(([n, t, i]) => {
         setNotebooks(n.data);
         setTeachers(t.data.filter((x) => x.ativo == 1));
+        setItems(i.data);
       })
       .catch((error) => alert('❌ Erro ao carregar opções: ' + error.message));
   }, []);
@@ -31,8 +36,9 @@ function LoanForm({ onClose, onSaved }) {
         professor_id: parseInt(form.professor_id),
         data_saida: form.data_saida,
         data_prevista_devolucao: form.data_prevista_devolucao,
+        itens: selectedItems,
       });
-      alert('✅ Empréstimo registrado com sucesso');
+      alert('✅ Empréstimo registrado com sucesso' + (selectedItems.length ? ` (notebook + ${selectedItems.length} item(ns))` : ''));
       onClose();
       onSaved();
     } catch (error) {
@@ -50,6 +56,26 @@ function LoanForm({ onClose, onSaved }) {
             <option key={n.id} value={n.id}>{n.marca} {n.modelo} ({n.patrimonio})</option>
           ))}
         </select>
+      </div>
+      <div className="form-group">
+        <label>Itens adicionais (opcional)</label>
+        {items.length === 0 ? (
+          <p style={{ margin: 0, opacity: 0.7 }}>Nenhum item disponível</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflowY: 'auto' }}>
+            {items.map((i) => (
+              <label key={i.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 'normal', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  style={{ width: 'auto' }}
+                  checked={selectedItems.includes(i.id)}
+                  onChange={() => toggleItem(i.id)}
+                />
+                {i.nome}{i.patrimonio ? ` (${i.patrimonio})` : ''}
+              </label>
+            ))}
+          </div>
+        )}
       </div>
       <div className="form-group">
         <label htmlFor="loanTeacher">Professor</label>
