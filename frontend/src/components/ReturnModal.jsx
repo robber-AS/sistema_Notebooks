@@ -3,7 +3,14 @@ import API from '../api';
 import Modal from './Modal';
 import { formatDate, todayISO } from '../utils/format';
 
-function ReturnForm({ loan, onClose, onSaved }) {
+const CONDICOES = [
+  ['Bom', 'Bom Estado - Sem danos'],
+  ['Regular', 'Estado Regular - Uso normal'],
+  ['Danificado', 'Danificado - Com avarias'],
+  ['Manutenção Necessária', 'Manutenção Necessária'],
+];
+
+function ReturnForm({ loan, itemLoans, onClose, onSaved }) {
   const today = todayISO();
   const isItem = loan.tipo === 'item';
   const label = isItem ? 'Item' : 'Notebook';
@@ -11,11 +18,28 @@ function ReturnForm({ loan, onClose, onSaved }) {
   const [condicao, setCondicao] = useState('');
   const [observacoes, setObservacoes] = useState('');
 
+  // Itens em aberto do mesmo professor (só ao devolver notebook). Marcados por padrão.
+  const openItems = isItem
+    ? []
+    : (itemLoans || []).filter((i) => !i.data_devolucao && i.professor_id === loan.professor_id);
+  const [picked, setPicked] = useState(() => Object.fromEntries(openItems.map((i) => [i.id, 'Bom'])));
+  const toggle = (id) =>
+    setPicked((cur) => {
+      const next = { ...cur };
+      if (id in next) delete next[id];
+      else next[id] = 'Bom';
+      return next;
+    });
+
   const submit = async (e) => {
     e.preventDefault();
     try {
-      const send = loan.tipo === 'item' ? API.returnItemLoan : API.registerReturn;
-      await send({ id: loan.id, data_devolucao: date, condicao, observacoes });
+      if (isItem) {
+        await API.returnItemLoan({ id: loan.id, data_devolucao: date, condicao, observacoes });
+      } else {
+        const itens = Object.entries(picked).map(([id, c]) => ({ id: parseInt(id), condicao: c }));
+        await API.registerReturn({ id: loan.id, data_devolucao: date, condicao, observacoes, itens });
+      }
       alert('✅ Devolução registrada com sucesso');
       onClose();
       onSaved();
@@ -50,12 +74,37 @@ function ReturnForm({ loan, onClose, onSaved }) {
         <label htmlFor="returnCondition">Condição do {label}</label>
         <select id="returnCondition" required value={condicao} onChange={(e) => setCondicao(e.target.value)}>
           <option value="">Selecione a condição</option>
-          <option value="Bom">Bom Estado - Sem danos</option>
-          <option value="Regular">Estado Regular - Uso normal</option>
-          <option value="Danificado">Danificado - Com avarias</option>
-          <option value="Manutenção Necessária">Manutenção Necessária</option>
+          {CONDICOES.map(([v, t]) => (
+            <option key={v} value={v}>{t}</option>
+          ))}
         </select>
       </div>
+      {openItems.length > 0 && (
+        <div className="form-group">
+          <label>Devolver também os itens deste professor</label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {openItems.map((i) => (
+              <div key={i.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 'normal', cursor: 'pointer', flex: 1, minWidth: 160 }}>
+                  <input type="checkbox" style={{ width: 'auto' }} checked={i.id in picked} onChange={() => toggle(i.id)} />
+                  {i.item_nome}{i.item_patrimonio ? ` (${i.item_patrimonio})` : ''}
+                </label>
+                {i.id in picked && (
+                  <select
+                    style={{ width: 'auto' }}
+                    value={picked[i.id]}
+                    onChange={(e) => setPicked({ ...picked, [i.id]: e.target.value })}
+                  >
+                    {CONDICOES.map(([v, t]) => (
+                      <option key={v} value={v}>{t}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="form-group">
         <label htmlFor="returnObservations">Observações</label>
         <textarea
@@ -75,10 +124,10 @@ function ReturnForm({ loan, onClose, onSaved }) {
 }
 
 // `loan` = empréstimo a devolver (ou null para fechado)
-export default function ReturnModal({ loan, onClose, onSaved }) {
+export default function ReturnModal({ loan, itemLoans, onClose, onSaved }) {
   return (
     <Modal open={!!loan} title={loan ? `Dar baixa — ${loan.tipo === 'item' ? 'Item' : 'Notebook'}` : 'Dar baixa'} onClose={onClose}>
-      {loan && <ReturnForm loan={loan} onClose={onClose} onSaved={onSaved} />}
+      {loan && <ReturnForm loan={loan} itemLoans={itemLoans} onClose={onClose} onSaved={onSaved} />}
     </Modal>
   );
 }

@@ -4,6 +4,8 @@ const { INDISPONIVEIS } = require('./items');
 
 const router = express.Router();
 
+const CONDICOES_VALIDAS = ['Bom', 'Regular', 'Danificado', 'Manutenção Necessária'];
+
 // Coluna "status" computada via CASE (MySQL não permite CURRENT_DATE em coluna gerada)
 const STATUS_CASE = `CASE
         WHEN e.data_devolucao IS NOT NULL THEN 'Devolvido'
@@ -152,15 +154,14 @@ router.post('/', async (req, res) => {
 // Body: { data_devolucao, condicao, observacoes }
 router.post('/:id/return', async (req, res) => {
   const { id } = req.params;
-  const { data_devolucao, condicao, observacoes } = req.body || {};
-
-  const condicoesValidas = ['Bom', 'Regular', 'Danificado', 'Manutenção Necessária'];
+  const { data_devolucao, condicao, observacoes, itens } = req.body || {};
+  const itensDevolvidos = Array.isArray(itens) ? itens : [];
 
   if (!data_devolucao || !condicao) {
     return res.status(400).json({ success: false, message: 'Data de devolução e condição são obrigatórias.' });
   }
 
-  if (!condicoesValidas.includes(condicao)) {
+  if (!CONDICOES_VALIDAS.includes(condicao)) {
     return res.status(400).json({ success: false, message: 'Condição inválida.' });
   }
 
@@ -207,8 +208,37 @@ router.post('/:id/return', async (req, res) => {
         await connection.query('UPDATE notebooks SET estado = ? WHERE id = ?', ['Em Manutenção', emprestimo.notebook_id]);
       }
 
+      // Itens do mesmo professor devolvidos junto: [{ id, condicao }]
+      for (const it of itensDevolvidos) {
+        const itemLoanId = parseInt(it && it.id);
+        const condItem = (it && it.condicao) || condicao;
+        if (!CONDICOES_VALIDAS.includes(condItem)) {
+          throw Object.assign(new Error('Condição inválida para um dos itens.'), { status: 400 });
+        }
+        const [rows] = await connection.query(
+          'SELECT id, item_id, professor_id, data_saida, data_devolucao FROM emprestimos_itens WHERE id = ?',
+          [itemLoanId]
+        );
+        const row = rows[0];
+        if (!row || row.data_devolucao || row.professor_id !== emprestimo.professor_id) {
+          throw Object.assign(new Error('Item inválido: já devolvido ou de outro professor.'), { status: 400 });
+        }
+        if (data_devolucao < row.data_saida) {
+          throw Object.assign(new Error('A devolução de um item não pode ser anterior à data de saída.'), { status: 400 });
+        }
+        await connection.query(
+          'UPDATE emprestimos_itens SET data_devolucao = ?, condicao_devolucao = ? WHERE id = ?',
+          [data_devolucao, condItem, itemLoanId]
+        );
+        if (condItem === 'Danificado') {
+          await connection.query('UPDATE itens SET estado = ? WHERE id = ?', ['Ruim', row.item_id]);
+        } else if (condItem === 'Manutenção Necessária') {
+          await connection.query('UPDATE itens SET estado = ? WHERE id = ?', ['Em Manutenção', row.item_id]);
+        }
+      }
+
       await connection.commit();
-      res.json({ success: true, message: 'Devolução registrada com sucesso' });
+      res.json({ success: true, message: 'Devolução registrada com sucesso', data: { itens: itensDevolvidos.length } });
     } catch (error) {
       await connection.rollback();
       throw error;
@@ -216,6 +246,7 @@ router.post('/:id/return', async (req, res) => {
       connection.release();
     }
   } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
     console.error('Erro ao registrar devolução:', error.message);
     res.status(500).json({ success: false, message: 'Erro interno no servidor.' });
   }

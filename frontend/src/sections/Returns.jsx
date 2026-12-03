@@ -193,7 +193,7 @@ export default function Returns({ store, refresh, askDelete }) {
         {history.length === 0 && <p className="empty-state">Nenhuma devolução registrada</p>}
       </div>
 
-      <ReturnModal loan={returning} onClose={() => setReturning(null)} onSaved={refresh} />
+      <ReturnModal loan={returning} itemLoans={store.itemLoans} onClose={() => setReturning(null)} onSaved={refresh} />
       <ViewReturnModal ret={viewing} onClose={() => setViewing(null)} />
     </section>
   );

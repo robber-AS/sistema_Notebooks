@@ -191,7 +191,7 @@ export default function Loans({ store, refresh, askDelete }) {
       <Modal open={newOpen} title="Novo Empréstimo" onClose={() => setNewOpen(false)}>
         <LoanForm onClose={() => setNewOpen(false)} onSaved={refresh} />
       </Modal>
-      <ReturnModal loan={returning} onClose={() => setReturning(null)} onSaved={refresh} />
+      <ReturnModal loan={returning} itemLoans={store.itemLoans} onClose={() => setReturning(null)} onSaved={refresh} />
     </section>
   );
 }
