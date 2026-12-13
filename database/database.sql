@@ -84,6 +84,10 @@ CREATE TABLE IF NOT EXISTS emprestimos (
     -- Condição na devolução: Bom, Regular, Danificado, Manutencao_Necessaria
     condicao_devolucao ENUM('Bom', 'Regular', 'Danificado', 'Manutenção Necessária') NULL,
     observacoes TEXT,
+    -- Termo de responsabilidade
+    termo_assinado TINYINT(1) DEFAULT 0,
+    data_assinatura_termo DATE NULL,
+    termo_versao VARCHAR(20) DEFAULT '1.0',
     criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     alterado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     

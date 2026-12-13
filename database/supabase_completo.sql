@@ -80,6 +80,9 @@ CREATE TABLE IF NOT EXISTS public.emprestimos (
   condicao_devolucao      VARCHAR(30)
                           CHECK (condicao_devolucao IN ('Bom', 'Regular', 'Danificado', 'Manutenção Necessária')),
   observacoes             TEXT,
+  termo_assinado          BOOLEAN NOT NULL DEFAULT false,
+  data_assinatura_termo   DATE,
+  termo_versao            VARCHAR(20) DEFAULT '1.0',
   criado_em               TIMESTAMPTZ NOT NULL DEFAULT now(),
   alterado_em             TIMESTAMPTZ NOT NULL DEFAULT now()
 );

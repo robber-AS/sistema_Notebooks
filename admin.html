@@ -278,6 +278,7 @@
                                 <th>Data Prevista</th>
                                 <th>Data Devolução</th>
                                 <th>Status</th>
+                                <th>Termo</th>
                                 <th>Ações</th>
                             </tr>
                         </thead>
@@ -553,6 +554,12 @@
                 <div class="form-group">
                     <label for="returnDate">Data Prevista de Devolução</label>
                     <input type="date" id="returnDate" required>
+                </div>
+                <div class="form-group termo-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="loanTermo" required>
+                        Li e aceito o <strong>Termo de Responsabilidade</strong> de empréstimo do notebook (obrigatório para empréstimos de mais de um dia).
+                    </label>
                 </div>
                 <div class="form-actions">
                     <button type="button" class="btn btn-secondary" data-modal="loanModal">Cancelar</button>

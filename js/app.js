@@ -443,6 +443,18 @@ function renderLoans() {
                 <td>${formatDate(loan.data_devolucao)}</td>
                 <td><span class="badge badge-${status}">${getStatusLabel(status)}</span></td>
                 <td>
+                    ${!loan.data_devolucao ? `
+                        <button class="btn-icon term" onclick="imprimirTermo(${loan.id})" title="${loan.termo_assinado ? 'Reimprimir Termo' : 'Imprimir Termo de Responsabilidade'}" ${!loan.termo_assinado ? 'style="opacity:0.75;cursor:not-allowed"' : ''}>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                                <path d="M6 21H4a2 2 0 0 1-2-2v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-2-2h-2"></path>
+                                <rect x="5" y="13" width="14" height="4" rx="1"></rect>
+                            </svg>
+                            ${loan.termo_assinado ? 'Reimprimir' : 'Termo'}
+                        </button>
+                    ` : '-'}
+                </td>
+                <td>
                     <div class="table-actions">
                         ${!loan.data_devolucao ? `
                             <button class="btn-icon return" onclick="returnNotebook(${loan.id})" title="Devolver">
@@ -550,6 +562,31 @@ function confirmDeleteLoan(id) {
         }
     };
     openModal(elements.confirmModal);
+}
+
+// ============================================================
+// TERMO DE RESPONSABILIDADE
+// ============================================================
+
+function imprimirTermo(loanId) {
+    const loan = store.loans.find(l => l.id === loanId);
+    if (!loan) return;
+
+    // Só permite imprimir se o termo foi assinado no momento do empréstimo
+    if (!loan.termo_assinado) {
+        showError('O termo de responsabilidade não foi assinado neste empréstimo.');
+        return;
+    }
+
+    const url = `${API.baseUrl}emprestimos?action=termo&id=${loanId}`;
+    const win = window.open(url, '_blank');
+    if (win) {
+        win.focus();
+        // Imprime automaticamente ao carregar
+        win.onload = () => win.print();
+    } else {
+        showError('Não foi possível abrir o termo para impressão. Permita pop-ups neste site.');
+    }
 }
 
 // ============================================================
@@ -1057,6 +1094,7 @@ function initEventListeners() {
             professor_id: parseInt(document.getElementById('loanTeacher').value),
             data_saida: document.getElementById('loanDate').value,
             data_prevista_devolucao: document.getElementById('returnDate').value,
+            termo_assinado: document.getElementById('loanTermo').checked,
         };
 
         try {

@@ -573,6 +573,46 @@ textarea::placeholder {
     background: rgba(59, 130, 246, 0.25);
 }
 
+.btn-icon.term {
+    background: rgba(99, 102, 241, 0.15);
+    color: #818cf8;
+}
+
+.btn-icon.term:hover:not([style*="not-allowed"]) {
+    background: rgba(99, 102, 241, 0.25);
+}
+
+.btn-icon.term[style*="not-allowed"] {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+/* Checkbox do termo */
+.termo-group {
+    margin-bottom: 20px;
+    padding: 14px 16px;
+    background: rgba(99, 102, 241, 0.1);
+    border: 1px dashed rgba(99, 102, 241, 0.35);
+    border-radius: 8px;
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: var(--text);
+}
+
+.checkbox-label input[type="checkbox"] {
+    width: auto;
+    margin-top: 3px;
+    flex-shrink: 0;
+    accent-color: var(--primary);
+}
+
 /* Modals */
 .modal {
     display: none;
