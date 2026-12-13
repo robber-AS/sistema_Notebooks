@@ -130,3 +130,10 @@ export const PackageIcon = (p) => (
     <line x1="12" y1="22.08" x2="12" y2="12" />
   </Svg>
 );
+export const UploadIcon = (p) => (
+  <Svg {...p}>
+    <polyline points="21 15 4 15 4 10 20 10" />
+    <path d="M17 8l5 5 5-5" />
+    <polyline points="12 19 12 12 17 12" />
+  </Svg>
+);

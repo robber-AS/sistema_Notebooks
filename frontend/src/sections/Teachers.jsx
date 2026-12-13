@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import API from '../api';
 import Modal from '../components/Modal';
-import { EditIcon, PlusIcon, TrashIcon } from '../components/Icons';
+import { EditIcon, PlusIcon, TrashIcon, UploadIcon } from '../components/Icons';
 
 const EMPTY = { nome: '', matricula: '', disciplina: '', telefone: '' };
 
@@ -54,8 +54,28 @@ function TeacherForm({ teacher, onClose, onSaved }) {
   );
 }
 
+function parseCSV(text) {
+  const linhas = text.split(/\r?\n/).filter((l) => l.trim() !== '');
+  if (linhas.length === 0) return [];
+  const cabecalho = linhas[0].split(',').map((c) => c.trim().replace(/"/g, ''));
+  const dados = [];
+  for (let i = 1; i < linhas.length; i++) {
+    const valores = linhas[i].split(',').map((v) => v.trim().replace(/"/g, ''));
+    const obj = {};
+    cabecalho.forEach((chave, idx) => {
+      obj[chave] = valores[idx] || '';
+    });
+    dados.push(obj);
+  }
+  return dados;
+}
+
 export default function Teachers({ store, refresh, askDelete }) {
   const [editing, setEditing] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [csvFile, setCsvFile] = useState(null);
+  const [preview, setPreview] = useState([]);
+  const [previewMsg, setPreviewMsg] = useState('');
   const { teachers } = store;
 
   const remove = (t) => {
@@ -66,13 +86,59 @@ export default function Teachers({ store, refresh, askDelete }) {
     askDelete('Tem certeza que deseja excluir este professor?', () => API.deleteTeacher(t.id), 'Professor excluído com sucesso');
   };
 
+  const handleCsvChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setCsvFile(file);
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const professores = parseCSV(ev.target.result);
+        setPreview(professores);
+        const validos = professores.filter((p) => p.nome && p.matricula && p.disciplina && p.telefone);
+        const invalidos = professores.length - validos.length;
+        let msg = `${professores.length} professor(es) encontrado(s) no arquivo.`;
+        if (invalidos > 0) msg += ` ${invalidos} não passarão pela validação.`;
+        setPreviewMsg(msg);
+      } catch (err) {
+        setPreviewMsg('Erro ao processar o CSV.');
+        setPreview([]);
+      }
+    };
+    reader.readAsText(file, 'UTF-8');
+  };
+
+  const handleImport = async () => {
+    if (!csvFile) return;
+    try {
+      const validos = preview.filter((p) => p.nome && p.matricula && p.disciplina && p.telefone);
+      const result = await API.importTeachers({ professores: validos });
+      alert('✅ ' + result.message);
+      if (result.data.erros && result.data.erros.length) {
+        alert('⚠️ Erros: ' + result.data.erros.join('; '));
+      }
+      setImporting(false);
+      setCsvFile(null);
+      setPreview([]);
+      setPreviewMsg('');
+      refresh();
+    } catch (error) {
+      alert('❌ ' + error.message);
+    }
+  };
+
   return (
     <section className="content-section active">
       <div className="section-header">
         <h2>Gerenciar Professores</h2>
-        <button className="btn btn-primary" onClick={() => setEditing(null)}>
-          <PlusIcon /> Adicionar Professor
-        </button>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <button className="btn btn-secondary" onClick={() => setEditing(null)}>
+            <UploadIcon /> Importar em Massa
+          </button>
+          <button className="btn btn-primary" onClick={() => setEditing(null)}>
+            <PlusIcon /> Adicionar Professor
+          </button>
+        </div>
       </div>
 
       <div className="table-container">
@@ -118,6 +184,63 @@ export default function Teachers({ store, refresh, askDelete }) {
 
       <Modal open={editing !== false} title={editing ? 'Editar Professor' : 'Adicionar Professor'} onClose={() => setEditing(false)}>
         <TeacherForm teacher={editing || null} onClose={() => setEditing(false)} onSaved={refresh} />
+      </Modal>
+
+      <Modal open={importing} title="Importar Professores em Massa (CSV)" onClose={() => setImporting(false)}>
+        <div className="form-group">
+          <label htmlFor="importTeachersFile">Arquivo CSV</label>
+          <input id="importTeachersFile" type="file" accept=".csv" onChange={handleCsvChange} />
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-light)', marginTop: 4 }}>
+            Colunas esperadas: nome, matricula, disciplina, telefone, email, observacoes
+          </p>
+        </div>
+        {preview.length > 0 && (
+          <>
+            <p style={{ fontSize: '0.9rem', margin: '16px 0 8px 0' }}>{previewMsg}</p>
+            <div style={{ maxHeight: 300, overflow: 'auto', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--panel-light)' }}>
+              <table className="data-table" style={{ fontSize: '0.85rem' }}>
+                <thead>
+                  <tr>
+                    <th>#</th><th>Nome</th><th>Matrícula</th><th>Disciplina</th><th>Telefone</th><th>E-mail</th><th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {preview.map((p, i) => {
+                    const matriculaDuplicada = preview.filter((pp) => pp.matricula === p.matricula).length > 1;
+                    const valido = p.nome && p.matricula && p.disciplina && p.telefone && !matriculaDuplicada;
+                    const status = valido ? 'Válido' : matriculaDuplicada ? 'Matrícula duplicada' : 'Campos obrigatórios ausentes';
+                    return (
+                      <tr key={i}>
+                        <td>{i + 1}</td>
+                        <td>{p.nome || '-'}</td>
+                        <td>{p.matricula || '-'}</td>
+                        <td>{p.disciplina || '-'}</td>
+                        <td>{p.telefone || '-'}</td>
+                        <td>{p.email || '-'}</td>
+                        <td>
+                          <span style={{ fontSize: '0.78rem', color: valido ? 'var(--success)' : 'var(--danger)' }}>{status}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="form-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setImporting(false)}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleImport}
+                disabled={preview.filter((p) => p.nome && p.matricula && p.disciplina && p.telefone).length === 0}
+              >
+                Importar
+              </button>
+            </div>
+          </>
+        )}
       </Modal>
     </section>
   );

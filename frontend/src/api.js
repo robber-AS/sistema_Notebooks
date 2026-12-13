@@ -56,6 +56,7 @@ const API = {
 
   getTeachers: () => request('teachers'),
   createTeacher: (data) => request('teachers', 'POST', data),
+  importTeachers: (data) => request('teachers/import', 'POST', data),
   updateTeacher: (id, data) => request(`teachers/${id}`, 'PUT', data),
   deleteTeacher: (id) => request(`teachers/${id}`, 'DELETE'),
 
