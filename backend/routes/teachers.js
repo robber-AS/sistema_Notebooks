@@ -3,6 +3,66 @@ const pool = require('../config/db');
 
 const router = express.Router();
 
+// ============================================================
+// IMPORTAÇÃO EM MASSA DE PROFESSORES (CSV)
+// POST /api/teachers/import  body: { professores: [ {...}, ... ] }
+// ============================================================
+router.post('/import', async (req, res) => {
+  const { professores } = req.body || {};
+
+  if (!Array.isArray(professores) || professores.length === 0) {
+    return res.status(400).json({ success: false, message: 'Envie um array de professores no corpo da requisição.' });
+  }
+
+  const obrigatorios = ['nome', 'matricula', 'disciplina', 'telefone'];
+  const resultados = { inseridos: 0, ignorados: 0, erros: [] };
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    for (let i = 0; i < professores.length; i++) {
+      const p = professores[i] || {};
+      const linha = i + 2;
+
+      // Valida campos obrigatórios
+      const faltando = obrigatorios.filter(c => !p[c]);
+      if (faltando.length > 0) {
+        resultados.erros.push(`Linha ${linha}: campos obrigatórios ausentes (${faltando.join(', ')})`);
+        resultados.ignorados++;
+        continue;
+      }
+
+      // Verifica matrícula duplicada
+      const [existentes] = await connection.query('SELECT id FROM professores WHERE matricula = ?', [p.matricula]);
+      if (existentes.length > 0) {
+        resultados.erros.push(`Linha ${linha}: matrícula "${p.matricula}" já cadastrada`);
+        resultados.ignorados++;
+        continue;
+      }
+
+      await connection.query(
+        'INSERT INTO professores (nome, matricula, disciplina, telefone, email, observacoes) VALUES (?, ?, ?, ?, ?, ?)',
+        [p.nome, p.matricula, p.disciplina, p.telefone, p.email || null, p.observacoes || null]
+      );
+      resultados.inseridos++;
+    }
+
+    await connection.commit();
+    res.json({
+      success: true,
+      message: `Importação concluída: ${resultados.inseridos} inserido(s), ${resultados.ignorados} ignorado(s).`,
+      data: resultados,
+    });
+  } catch (error) {
+    await connection.rollback();
+    console.error('Erro na importação em massa:', error.message);
+    res.status(500).json({ success: false, message: 'Erro interno na importação.' });
+  } finally {
+    connection.release();
+  }
+});
+
 // GET /api/teachers
 // GET /api/teachers/:id
 router.get('/', async (req, res) => {

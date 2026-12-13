@@ -217,6 +217,14 @@
                         </svg>
                         Adicionar Professor
                     </button>
+                    <button class="btn btn-secondary" id="importTeachersBtn">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        Importar em Massa
+                    </button>
                 </div>
                 
                 <div class="table-container">
@@ -526,7 +534,39 @@
             </form>
         </div>
     </div>
-    
+
+    <!-- Import Professores Modal -->
+    <div class="modal" id="importTeachersModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Importar Professores em Massa (CSV)</h3>
+                <button class="modal-close" data-modal="importTeachersModal">&times;</button>
+            </div>
+            <div class="modal-content form" style="padding:0 24px 24px 24px;">
+                <div class="form-group">
+                    <label for="importTeachersFile">Arquivo CSV</label>
+                    <input type="file" id="importTeachersFile" accept=".csv">
+                    <p style="font-size:0.8rem;color:var(--text-light);margin-top:4px;">
+                        Colunas esperadas: nome, matricula, disciplina, telefone, email, observacoes
+                    </p>
+                </div>
+                <div id="importTeachersPreview" style="display:none;margin-top:16px;max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:8px;background:var(--panel-light);">
+                    <table class="data-table" style="font-size:0.85rem;">
+                        <thead>
+                            <tr><th>#</th><th>Nome</th><th>Matrícula</th><th>Disciplina</th><th>Telefone</th><th>E-mail</th><th>Status</th></tr>
+                        </thead>
+                        <tbody id="importTeachersPreviewBody"></tbody>
+                    </table>
+                </div>
+                <div id="importTeachersMsg" style="margin-top:12px;font-size:0.9rem;"></div>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" data-modal="importTeachersModal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="importTeachersConfirmBtn" disabled>Importar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Loan Modal -->
     <div class="modal" id="loanModal">
         <div class="modal-content">

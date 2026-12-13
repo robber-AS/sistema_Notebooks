@@ -64,6 +64,7 @@ const elements = {
     // Modais
     notebookModal: document.getElementById('notebookModal'),
     teacherModal: document.getElementById('teacherModal'),
+    importTeachersModal: document.getElementById('importTeachersModal'),
     loanModal: document.getElementById('loanModal'),
     returnModal: document.getElementById('returnModal'),
     selectLoanModal: document.getElementById('selectLoanModal'),
@@ -74,6 +75,11 @@ const elements = {
     // Formulários
     notebookForm: document.getElementById('notebookForm'),
     teacherForm: document.getElementById('teacherForm'),
+    importTeachersFile: document.getElementById('importTeachersFile'),
+    importTeachersPreviewBody: document.getElementById('importTeachersPreviewBody'),
+    importTeachersPreview: document.getElementById('importTeachersPreview'),
+    importTeachersMsg: document.getElementById('importTeachersMsg'),
+    importTeachersConfirmBtn: document.getElementById('importTeachersConfirmBtn'),
     loanForm: document.getElementById('loanForm'),
     returnForm: document.getElementById('returnForm'),
     confirmMessage: document.getElementById('confirmMessage'),
@@ -397,6 +403,99 @@ function confirmDeleteTeacher(id) {
         }
     };
     openModal(elements.confirmModal);
+}
+
+// ============================================================
+// IMPORTAÇÃO EM MASSA DE PROFESSORES (CSV)
+// ============================================================
+
+function parseCSV(text) {
+    const linhas = text.split(/\r?\n/).filter(l => l.trim() !== '');
+    if (linhas.length === 0) return [];
+    const cabecalho = linhas[0].split(',').map(c => c.trim().replace(/"/g, ''));
+    const dados = [];
+    for (let i = 1; i < linhas.length; i++) {
+        const valores = linhas[i].split(',').map(v => v.trim().replace(/"/g, ''));
+        const obj = {};
+        cabecalho.forEach((chave, idx) => {
+            obj[chave] = valores[idx] || '';
+        });
+        dados.push(obj);
+    }
+    return dados;
+}
+
+function renderImportPreview(professores) {
+    const body = elements.importTeachersPreviewBody;
+    if (!body) return;
+    body.innerHTML = professores.map((p, i) => {
+        const matriculaDuplicada = professores.filter(pp => pp.matricula === p.matricula).length > 1;
+        const valido = p.nome && p.matricula && p.disciplina && p.telefone && !matriculaDuplicada;
+        const status = valido ? 'Válido' : (matriculaDuplicada ? 'Matrícula duplicada' : 'Campos obrigatórios ausentes');
+        return `
+            <tr>
+                <td>${i + 1}</td>
+                <td>${p.nome || '-'}</td>
+                <td>${p.matricula || '-'}</td>
+                <td>${p.disciplina || '-'}</td>
+                <td>${p.telefone || '-'}</td>
+                <td>${p.email || '-'}</td>
+                <td><span style="font-size:0.78rem;color:${valido ? 'var(--success)' : 'var(--danger)'}">${status}</span></td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function importarProfessores() {
+    const file = elements.importTeachersFile.files[0];
+    if (!file) {
+        showError('Selecione um arquivo CSV.');
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+        try {
+            const professores = parseCSV(e.target.result);
+            if (professores.length === 0) {
+                showError('O CSV está vazio ou não possui cabeçalho.');
+                return;
+            }
+
+            // Exibe preview
+            elements.importTeachersPreview.style.display = 'block';
+            renderImportPreview(professores);
+
+            const validos = professores.filter(p => p.nome && p.matricula && p.disciplina && p.telefone);
+            const invalidos = professores.length - validos.length;
+
+            let msg = `${professores.length} professor(es) encontrado(s) no arquivo.`;
+            if (invalidos > 0) msg += ` ${invalidos} não passarão pela validação.`;
+            elements.importTeachersMsg.textContent = msg;
+            elements.importTeachersConfirmBtn.disabled = validos.length === 0;
+
+            elements.importTeachersConfirmBtn.onclick = async () => {
+                try {
+                    const res = await API.importTeachers({ professores: validos });
+                    showSuccess(res.message);
+                    elements.importTeachersMsg.textContent += ` Importados: ${res.data.inseridos}.`;
+                    if (res.data.erros && res.data.erros.length) {
+                        elements.importTeachersMsg.textContent += ` Erros: ${res.data.erros.join('; ')}.`;
+                    }
+                    await refreshAll();
+                    closeModal(elements.importTeachersModal);
+                    elements.importTeachersFile.value = '';
+                    elements.importTeachersPreview.style.display = 'none';
+                    elements.importTeachersConfirmBtn.disabled = true;
+                } catch (error) {
+                    showError(error.message);
+                }
+            };
+        } catch (error) {
+            showError('Erro ao processar o CSV: ' + error.message);
+        }
+    };
+    reader.readAsText(file, 'UTF-8');
 }
 
 // ============================================================
@@ -972,6 +1071,17 @@ function initEventListeners() {
         document.getElementById('teacherId').value = '';
         openModal(elements.teacherModal);
     });
+
+    // Importar professores em massa
+    elements.importTeachersBtn.addEventListener('click', () => {
+        elements.importTeachersFile.value = '';
+        elements.importTeachersPreview.style.display = 'none';
+        elements.importTeachersMsg.textContent = '';
+        elements.importTeachersConfirmBtn.disabled = true;
+        openModal(elements.importTeachersModal);
+    });
+
+    elements.importTeachersFile.addEventListener('change', importarProfessores);
 
     // Novo empréstimo
     elements.newLoanBtn.addEventListener('click', async () => {

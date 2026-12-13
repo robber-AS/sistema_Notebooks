@@ -122,6 +122,10 @@ const API = {
     return this.request('teachers', 'POST', data);
   },
 
+  async importTeachers(data) {
+    return this.request('teachers/import', 'POST', data);
+  },
+
   async updateTeacher(id, data) {
     return this.request(`teachers/${id}`, 'PUT', data);
   },
