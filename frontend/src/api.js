@@ -63,6 +63,19 @@ const API = {
   createLoan: (data) => request('loans', 'POST', data),
   registerReturn: ({ id, ...campos }) => request(`loans/${id}/return`, 'POST', campos),
   deleteLoan: (id) => request(`loans/${id}`, 'DELETE'),
+  // Termo de Responsabilidade: a rota exige o token, então busca o HTML aqui
+  async getLoanTermHtml(id) {
+    const token = getToken();
+    const response = await fetch(`${API_BASE_URL}loans?action=termo&id=${id}`, {
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+    });
+    if (!response.ok) {
+      let message = 'Não foi possível gerar o termo.';
+      try { message = (await response.json()).message || message; } catch { /* resposta sem JSON */ }
+      throw new Error(message);
+    }
+    return response.text();
+  },
 
   getReturns: () => request('returns'),
   deleteReturn: (id) => request(`returns/${id}`, 'DELETE'),

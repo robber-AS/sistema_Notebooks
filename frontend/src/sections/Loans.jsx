@@ -5,6 +5,31 @@ import ReturnModal from '../components/ReturnModal';
 import { PlusIcon, ReturnIcon, SearchIcon, TrashIcon } from '../components/Icons';
 import { formatDate, getStatus, getStatusLabel, todayISO } from '../utils/format';
 
+// Abre a janela em branco no clique (evita bloqueio de pop-up) e depois preenche com o termo
+function openTermWindow() {
+  const win = window.open('', '_blank');
+  if (win) win.document.write('<p style="font-family:sans-serif;padding:16px">Gerando termo...</p>');
+  return win;
+}
+
+async function printTerm(loanId, win) {
+  if (!win) {
+    alert('❌ Não foi possível abrir o termo. Permita pop-ups neste site.');
+    return;
+  }
+  try {
+    const html = await API.getLoanTermHtml(loanId);
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 400);
+  } catch (error) {
+    win.close();
+    alert('❌ ' + error.message);
+  }
+}
+
 function LoanForm({ onClose, onSaved }) {
   const [notebooks, setNotebooks] = useState([]);
   const [teachers, setTeachers] = useState([]);
@@ -14,6 +39,8 @@ function LoanForm({ onClose, onSaved }) {
   const [form, setForm] = useState({ notebook_id: '', professor_id: '', data_saida: today, data_prevista_devolucao: nextWeek.toISOString().split('T')[0] });
   const [items, setItems] = useState([]);
   const [selectedItems, setSelectedItems] = useState([]);
+  const [termoAceito, setTermoAceito] = useState(false);
+  const [imprimirTermo, setImprimirTermo] = useState(true);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const toggleItem = (id) =>
     setSelectedItems((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -30,18 +57,22 @@ function LoanForm({ onClose, onSaved }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    const termWindow = imprimirTermo ? openTermWindow() : null;
     try {
-      await API.createLoan({
+      const result = await API.createLoan({
         notebook_id: parseInt(form.notebook_id),
         professor_id: parseInt(form.professor_id),
         data_saida: form.data_saida,
         data_prevista_devolucao: form.data_prevista_devolucao,
         itens: selectedItems,
+        termo_assinado: termoAceito,
       });
       alert('✅ Empréstimo registrado com sucesso' + (selectedItems.length ? ` (notebook + ${selectedItems.length} item(ns))` : ''));
       onClose();
       onSaved();
+      if (imprimirTermo) printTerm(result.data.id, termWindow);
     } catch (error) {
+      if (termWindow) termWindow.close();
       alert('❌ ' + error.message);
     }
   };
@@ -94,6 +125,16 @@ function LoanForm({ onClose, onSaved }) {
         <label htmlFor="returnDate">Data Prevista de Devolução</label>
         <input id="returnDate" type="date" required min={today} value={form.data_prevista_devolucao} onChange={set('data_prevista_devolucao')} />
       </div>
+      <div className="form-group">
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 'normal', cursor: 'pointer' }}>
+          <input type="checkbox" style={{ width: 'auto' }} checked={termoAceito} onChange={(e) => setTermoAceito(e.target.checked)} />
+          O professor leu e aceitou o Termo de Responsabilidade
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 'normal', cursor: 'pointer', marginTop: 6 }}>
+          <input type="checkbox" style={{ width: 'auto' }} checked={imprimirTermo} onChange={(e) => setImprimirTermo(e.target.checked)} />
+          Imprimir o termo ao registrar o empréstimo
+        </label>
+      </div>
       <div className="form-actions">
         <button type="button" className="btn btn-secondary" onClick={onClose}>Cancelar</button>
         <button type="submit" className="btn btn-primary">Registrar Empréstimo</button>
@@ -144,7 +185,7 @@ export default function Loans({ store, refresh, askDelete }) {
         <table className="data-table">
           <thead>
             <tr>
-              <th>ID</th><th>Notebook</th><th>Professor</th><th>Data Saída</th><th>Data Prevista</th><th>Data Devolução</th><th>Status</th><th>Ações</th>
+              <th>ID</th><th>Notebook</th><th>Professor</th><th>Data Saída</th><th>Data Prevista</th><th>Data Devolução</th><th>Status</th><th>Termo</th><th>Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -160,8 +201,20 @@ export default function Loans({ store, refresh, askDelete }) {
                   <td>{formatDate(l.data_prevista_devolucao)}</td>
                   <td>{formatDate(l.data_devolucao)}</td>
                   <td><span className={'badge badge-' + s}>{getStatusLabel(s)}</span></td>
+                  <td>{l.termo_assinado ? 'Assinado' : 'Pendente'}</td>
                   <td>
                     <div className="table-actions">
+                      <button
+                        className="btn-icon"
+                        title={l.termo_assinado ? 'Reimprimir Termo' : 'Imprimir Termo de Responsabilidade'}
+                        onClick={() => printTerm(l.id, openTermWindow())}
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <polyline points="6 9 6 2 18 2 18 9" />
+                          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                          <rect x="6" y="14" width="12" height="8" />
+                        </svg>
+                      </button>
                       {!returned && (
                         <button className="btn-icon return" title="Devolver" onClick={() => setReturning(l)}>
                           <ReturnIcon size={18} />
