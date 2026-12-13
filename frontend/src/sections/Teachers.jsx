@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import API from '../api';
 import Modal from '../components/Modal';
 import { EditIcon, PlusIcon, TrashIcon, UploadIcon } from '../components/Icons';
@@ -76,6 +76,8 @@ export default function Teachers({ store, refresh, askDelete }) {
   const [csvFile, setCsvFile] = useState(null);
   const [preview, setPreview] = useState([]);
   const [previewMsg, setPreviewMsg] = useState('');
+  const [importModalKey, setImportModalKey] = useState(0);
+  const fileInputRef = useRef(null);
   const { teachers } = store;
 
   const remove = (t) => {
@@ -108,6 +110,23 @@ export default function Teachers({ store, refresh, askDelete }) {
     reader.readAsText(file, 'UTF-8');
   };
 
+  const openImportModal = () => {
+    setImportModalKey((k) => k + 1);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setCsvFile(null);
+    setPreview([]);
+    setPreviewMsg('');
+    setImporting(true);
+  };
+
+  const closeImportModal = () => {
+    setImporting(false);
+    setCsvFile(null);
+    setPreview([]);
+    setPreviewMsg('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   const handleImport = async () => {
     if (!csvFile) return;
     try {
@@ -117,10 +136,7 @@ export default function Teachers({ store, refresh, askDelete }) {
       if (result.data.erros && result.data.erros.length) {
         alert('⚠️ Erros: ' + result.data.erros.join('; '));
       }
-      setImporting(false);
-      setCsvFile(null);
-      setPreview([]);
-      setPreviewMsg('');
+      closeImportModal();
       refresh();
     } catch (error) {
       alert('❌ ' + error.message);
@@ -132,7 +148,7 @@ export default function Teachers({ store, refresh, askDelete }) {
       <div className="section-header">
         <h2>Gerenciar Professores</h2>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <button className="btn btn-secondary" onClick={() => setEditing(null)}>
+          <button className="btn btn-secondary" onClick={openImportModal}>
             <UploadIcon /> Importar em Massa
           </button>
           <button className="btn btn-primary" onClick={() => setEditing(null)}>
