@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import API from '../api';
 import { LaptopIcon } from '../components/Icons';
+import ThemeToggle from '../components/ThemeToggle';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -20,9 +21,10 @@ export default function Login() {
 
   return (
     <div className="login-container">
+      <ThemeToggle floating />
       <div className="login-card">
         <div className="logo">
-          <LaptopIcon size={60} stroke="#f97316" />
+          <LaptopIcon size={60} stroke="var(--primary)" />
         </div>
         <h1>Sistema de Empréstimo</h1>
         <p className="subtitle">Acesse sua conta</p>
