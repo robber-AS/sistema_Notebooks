@@ -1,10 +1,12 @@
 import { Link } from 'react-router-dom';
 import { ArrowRightIcon, LaptopIcon } from '../components/Icons';
+import ThemeToggle from '../components/ThemeToggle';
 import '../home.css';
 
 export default function Home() {
   return (
     <div className="home-page">
+      <ThemeToggle floating />
       <div className="container">
         <div className="header">
           <h1>Projetos Acadêmicos</h1>
