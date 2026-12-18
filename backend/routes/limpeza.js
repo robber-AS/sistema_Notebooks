@@ -16,34 +16,16 @@ router.post('/', async (req, res) => {
 
     await client.query('BEGIN');
 
-    // Desabilita triggers temporariamente para limpar com segurança (Postgres)
-    await client.query("ALTER TABLE emprestimos_itens DISABLE TRIGGER ALL;");
-    await client.query("ALTER TABLE emprestimos DISABLE TRIGGER ALL;");
-    await client.query("ALTER TABLE devolucoes DISABLE TRIGGER ALL;");
-    await client.query("ALTER TABLE manutencoes DISABLE TRIGGER ALL;");
-    await client.query("ALTER TABLE notebooks DISABLE TRIGGER ALL;");
-    await client.query("ALTER TABLE professores DISABLE TRIGGER ALL;");
-    await client.query("ALTER TABLE itens DISABLE TRIGGER ALL;");
-
-    // Limpa tabelas filhas primeiro
-    await client.query('TRUNCATE emprestimos_itens RESTART IDENTITY CASCADE;');
-    await client.query('TRUNCATE emprestimos RESTART IDENTITY CASCADE;');
-    await client.query('TRUNCATE devolucoes RESTART IDENTITY CASCADE;');
-    await client.query('TRUNCATE manutencoes RESTART IDENTITY CASCADE;');
+    // Limpa tabelas filhas primeiro (ordem respeita foreign keys)
+    await client.query('DELETE FROM emprestimos_itens;');
+    await client.query('DELETE FROM emprestimos;');
+    await client.query('DELETE FROM devolucoes;');
+    await client.query('DELETE FROM manutencoes;');
 
     // Mantém apenas id = 1 nas tabelas mestres
     await client.query('DELETE FROM notebooks WHERE id <> 1;');
     await client.query('DELETE FROM professores WHERE id <> 1;');
     await client.query('DELETE FROM itens WHERE id <> 1;');
-
-    // Reabilita triggers
-    await client.query("ALTER TABLE emprestimos_itens ENABLE TRIGGER ALL;");
-    await client.query("ALTER TABLE emprestimos ENABLE TRIGGER ALL;");
-    await client.query("ALTER TABLE devolucoes ENABLE TRIGGER ALL;");
-    await client.query("ALTER TABLE manutencoes ENABLE TRIGGER ALL;");
-    await client.query("ALTER TABLE notebooks ENABLE TRIGGER ALL;");
-    await client.query("ALTER TABLE professores ENABLE TRIGGER ALL;");
-    await client.query("ALTER TABLE itens ENABLE TRIGGER ALL;");
 
     // Garante registros mínimos de teste (idempotente)
     await client.query(
