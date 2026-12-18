@@ -5,7 +5,6 @@ import { formatDate, todayISO } from '../utils/format';
 
 const CONDICOES = [
   ['Bom', 'Bom Estado - Sem danos'],
-  ['Regular', 'Estado Regular - Uso normal'],
   ['Danificado', 'Danificado - Com avarias'],
   ['Manutenção Necessária', 'Manutenção Necessária'],
 ];

@@ -157,7 +157,6 @@ export default function Returns({ store, refresh, askDelete }) {
         <select className="filter-select" value={condition} onChange={(e) => setCondition(e.target.value)}>
           <option value="all">Todas as Condições</option>
           <option value="Bom">Bom Estado</option>
-          <option value="Regular">Estado Regular</option>
           <option value="Danificado">Danificado</option>
           <option value="Manutenção Necessária">Manutenção Necessária</option>
         </select>

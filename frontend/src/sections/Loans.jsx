@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import API from '../api';
 import Modal from '../components/Modal';
 import ReturnModal from '../components/ReturnModal';
+import NegativeHistoryModal from '../components/NegativeHistoryModal';
 import { PlusIcon, ReturnIcon, SearchIcon, TrashIcon } from '../components/Icons';
 import { formatDate, getStatus, getStatusLabel, todayISO } from '../utils/format';
 
@@ -30,7 +31,7 @@ async function printTerm(loanId, win) {
   }
 }
 
-function LoanForm({ onClose, onSaved }) {
+function LoanForm({ onClose, onSaved, loans = [], returns = [] }) {
   const [notebooks, setNotebooks] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const today = todayISO();
@@ -40,7 +41,8 @@ function LoanForm({ onClose, onSaved }) {
   const [items, setItems] = useState([]);
   const [selectedItems, setSelectedItems] = useState([]);
   const [termoAceito, setTermoAceito] = useState(false);
-  const [imprimirTermo, setImprimirTermo] = useState(true);
+  const [negativeOpen, setNegativeOpen] = useState(false);
+  const [negativePending, setNegativePending] = useState(null);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const toggleItem = (id) =>
     setSelectedItems((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -55,9 +57,28 @@ function LoanForm({ onClose, onSaved }) {
       .catch((error) => alert('❌ Erro ao carregar opções: ' + error.message));
   }, []);
 
-  const submit = async (e) => {
-    e.preventDefault();
-    const termWindow = imprimirTermo ? openTermWindow() : null;
+  const hoje = new Date().toISOString().slice(0, 10);
+
+  const temHistoricoNegativo = (professorId) => {
+    return loans.some((l) => {
+      if (parseInt(l.professor_id) !== parseInt(professorId)) return false;
+      const atrasado = !l.data_devolucao && l.data_prevista_devolucao.slice(0, 10) < hoje;
+      const danificado = l.data_devolucao && (l.condicao_devolucao === 'Danificado' || l.condicao_devolucao === 'Manutenção Necessária');
+      const atrasoDevolvido = l.data_devolucao && l.data_prevista_devolucao && new Date(l.data_devolucao) > new Date(l.data_prevista_devolucao);
+      return atrasado || danificado || atrasoDevolvido;
+    });
+  };
+
+  const emprestimosNegativos = (professorId) =>
+    loans.filter((l) => {
+      if (parseInt(l.professor_id) !== parseInt(professorId)) return false;
+      const atrasado = !l.data_devolucao && l.data_prevista_devolucao.slice(0, 10) < hoje;
+      const danificado = l.data_devolucao && (l.condicao_devolucao === 'Danificado' || l.condicao_devolucao === 'Manutenção Necessária');
+      const atrasoDevolvido = l.data_devolucao && l.data_prevista_devolucao && new Date(l.data_devolucao) > new Date(l.data_prevista_devolucao);
+      return atrasado || danificado || atrasoDevolvido;
+    });
+
+  const criarEmprestimo = async () => {
     try {
       const result = await API.createLoan({
         notebook_id: parseInt(form.notebook_id),
@@ -70,76 +91,92 @@ function LoanForm({ onClose, onSaved }) {
       alert('✅ Empréstimo registrado com sucesso' + (selectedItems.length ? ` (notebook + ${selectedItems.length} item(ns))` : ''));
       onClose();
       onSaved();
-      if (imprimirTermo) printTerm(result.data.id, termWindow);
     } catch (error) {
-      if (termWindow) termWindow.close();
       alert('❌ ' + error.message);
     }
   };
 
+  const submit = async (e) => {
+    e.preventDefault();
+    if (temHistoricoNegativo(form.professor_id)) {
+      setNegativePending(emprestimosNegativos(form.professor_id));
+      setNegativeOpen(true);
+      return;
+    }
+    await criarEmprestimo();
+  };
+
   return (
-    <form onSubmit={submit}>
-      <div className="form-group">
-        <label htmlFor="loanNotebook">Notebook</label>
-        <select id="loanNotebook" required value={form.notebook_id} onChange={set('notebook_id')}>
-          <option value="">Selecione um notebook</option>
-          {notebooks.map((n) => (
-            <option key={n.id} value={n.id}>{n.marca} {n.modelo} ({n.patrimonio})</option>
-          ))}
-        </select>
-      </div>
-      <div className="form-group">
-        <label>Itens adicionais (opcional)</label>
-        {items.length === 0 ? (
-          <p style={{ margin: 0, opacity: 0.7 }}>Nenhum item disponível</p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflowY: 'auto' }}>
-            {items.map((i) => (
-              <label key={i.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 'normal', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  style={{ width: 'auto' }}
-                  checked={selectedItems.includes(i.id)}
-                  onChange={() => toggleItem(i.id)}
-                />
-                {i.nome}{i.patrimonio ? ` (${i.patrimonio})` : ''}
-              </label>
+    <>
+      <form onSubmit={submit}>
+        <div className="form-group">
+          <label htmlFor="loanNotebook">Notebook</label>
+          <select id="loanNotebook" required value={form.notebook_id} onChange={set('notebook_id')}>
+            <option value="">Selecione um notebook</option>
+            {notebooks.map((n) => (
+              <option key={n.id} value={n.id}>{n.marca} {n.modelo} ({n.patrimonio})</option>
             ))}
-          </div>
-        )}
-      </div>
-      <div className="form-group">
-        <label htmlFor="loanTeacher">Professor</label>
-        <select id="loanTeacher" required value={form.professor_id} onChange={set('professor_id')}>
-          <option value="">Selecione um professor</option>
-          {teachers.map((t) => (
-            <option key={t.id} value={t.id}>{t.nome}</option>
-          ))}
-        </select>
-      </div>
-      <div className="form-group">
-        <label htmlFor="loanDate">Data de Saída</label>
-        <input id="loanDate" type="date" required min={today} value={form.data_saida} onChange={set('data_saida')} />
-      </div>
-      <div className="form-group">
-        <label htmlFor="returnDate">Data Prevista de Devolução</label>
-        <input id="returnDate" type="date" required min={today} value={form.data_prevista_devolucao} onChange={set('data_prevista_devolucao')} />
-      </div>
-      <div className="form-group">
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 'normal', cursor: 'pointer' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={termoAceito} onChange={(e) => setTermoAceito(e.target.checked)} />
-          O professor leu e aceitou o Termo de Responsabilidade
-        </label>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 'normal', cursor: 'pointer', marginTop: 6 }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={imprimirTermo} onChange={(e) => setImprimirTermo(e.target.checked)} />
-          Imprimir o termo ao registrar o empréstimo
-        </label>
-      </div>
-      <div className="form-actions">
-        <button type="button" className="btn btn-secondary" onClick={onClose}>Cancelar</button>
-        <button type="submit" className="btn btn-primary">Registrar Empréstimo</button>
-      </div>
-    </form>
+          </select>
+        </div>
+        <div className="form-group">
+          <label>Itens adicionais (opcional)</label>
+          {items.length === 0 ? (
+            <p style={{ margin: 0, opacity: 0.7 }}>Nenhum item disponível</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflowY: 'auto' }}>
+              {items.map((i) => (
+                <label key={i.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 'normal', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    style={{ width: 'auto' }}
+                    checked={selectedItems.includes(i.id)}
+                    onChange={() => toggleItem(i.id)}
+                  />
+                  {i.nome}{i.patrimonio ? ` (${i.patrimonio})` : ''}
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="form-group">
+          <label htmlFor="loanTeacher">Professor</label>
+          <select id="loanTeacher" required value={form.professor_id} onChange={set('professor_id')}>
+            <option value="">Selecione um professor</option>
+            {teachers.map((t) => (
+              <option key={t.id} value={t.id}>{t.nome}</option>
+            ))}
+          </select>
+        </div>
+        <div className="form-group">
+          <label htmlFor="loanDate">Data de Saída</label>
+          <input id="loanDate" type="date" required min={today} value={form.data_saida} onChange={set('data_saida')} />
+        </div>
+        <div className="form-group">
+          <label htmlFor="returnDate">Data Prevista de Devolução</label>
+          <input id="returnDate" type="date" required min={today} value={form.data_prevista_devolucao} onChange={set('data_prevista_devolucao')} />
+        </div>
+        <div className="form-group">
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 'normal', cursor: 'pointer' }}>
+            <input type="checkbox" style={{ width: 'auto' }} checked={termoAceito} onChange={(e) => setTermoAceito(e.target.checked)} />
+            O professor leu e aceitou o Termo de Responsabilidade
+          </label>
+        </div>
+        <div className="form-actions">
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="btn btn-primary">Registrar Empréstimo</button>
+        </div>
+      </form>
+      <NegativeHistoryModal
+        open={negativeOpen}
+        onClose={() => setNegativeOpen(false)}
+        professorNome={teachers.find((t) => String(t.id) === String(form.professor_id))?.nome || 'Professor'}
+        emprestimos={negativePending || []}
+        onConfirm={() => {
+          setNegativeOpen(false);
+          criarEmprestimo();
+        }}
+      />
+    </>
   );
 }
 
@@ -242,7 +279,7 @@ export default function Loans({ store, refresh, askDelete }) {
       </div>
 
       <Modal open={newOpen} title="Novo Empréstimo" onClose={() => setNewOpen(false)}>
-        <LoanForm onClose={() => setNewOpen(false)} onSaved={refresh} />
+        <LoanForm onClose={() => setNewOpen(false)} onSaved={refresh} loans={store.loans} returns={store.returns} />
       </Modal>
       <ReturnModal loan={returning} itemLoans={store.itemLoans} onClose={() => setReturning(null)} onSaved={refresh} />
     </section>
