@@ -35,9 +35,7 @@ function LoanForm({ onClose, onSaved, loans = [], returns = [] }) {
   const [notebooks, setNotebooks] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const today = todayISO();
-  const nextWeek = new Date();
-  nextWeek.setDate(nextWeek.getDate() + 7);
-  const [form, setForm] = useState({ notebook_id: '', professor_id: '', data_saida: today, data_prevista_devolucao: nextWeek.toISOString().split('T')[0] });
+  const [form, setForm] = useState({ notebook_id: '', professor_id: '', data_saida: today, data_prevista_devolucao: today });
   const [items, setItems] = useState([]);
   const [selectedItems, setSelectedItems] = useState([]);
   const [termoAceito, setTermoAceito] = useState(false);
