@@ -51,10 +51,10 @@ export default function Reports({ store }) {
     .slice(0, 5);
 
   const cards = [
-    { title: 'Estado dos Notebooks', icon: <LaptopIcon size={30} stroke="#f97316" />, entries: states },
-    { title: 'Empréstimos por Professor', icon: <FileIcon size={30} stroke="#3b82f6" />, entries: byTeacher },
-    { title: 'Empréstimos Atrasados', icon: <ClockIcon stroke="#f97316" />, entries: overdue, empty: 'Nenhum empréstimo atrasado' },
-    { title: 'Atividade Mensal', icon: <BarsIcon size={30} stroke="#c2410c" />, entries: monthly },
+    { title: 'Estado dos Notebooks', icon: <LaptopIcon size={30} stroke="var(--primary)" />, entries: states },
+    { title: 'Empréstimos por Professor', icon: <FileIcon size={30} stroke="var(--info-text)" />, entries: byTeacher },
+    { title: 'Empréstimos Atrasados', icon: <ClockIcon stroke="var(--primary)" />, entries: overdue, empty: 'Nenhum empréstimo atrasado' },
+    { title: 'Atividade Mensal', icon: <BarsIcon size={30} stroke="var(--danger-text)" />, entries: monthly },
   ];
 
   return (

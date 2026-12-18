@@ -2,7 +2,8 @@
 
         .home-page {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #000000 0%, #1e3a8a 60%, #3b82f6 100%);
+            background: var(--home-bg);
+            color: var(--home-text);
             min-height: 100vh;
             display: flex;
             flex-direction: column;
@@ -17,15 +18,20 @@
         }
 
     .home-page .header {
+            display: block;
+            position: static;
+            background: transparent;
+            border: none;
+            padding: 0;
             text-align: center;
             margin-bottom: 50px;
-            color: white;
+            color: var(--home-text);
         }
 
     .home-page .header h1 {
             font-size: 2.5rem;
             margin-bottom: 10px;
-            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
         }
 
     .home-page .header p {
@@ -40,10 +46,11 @@
         }
 
     .home-page .card {
-            background: white;
+            background: var(--panel);
+            border: 1px solid var(--border);
             border-radius: 20px;
             padding: 40px;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            box-shadow: var(--shadow-lg);
             transition: all 0.3s ease;
             text-decoration: none;
             color: inherit;
@@ -52,7 +59,8 @@
 
     .home-page .card:hover {
             transform: translateY(-10px);
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+            box-shadow: var(--shadow-lg);
+            border-color: var(--primary);
         }
 
     .home-page .card-icon {
@@ -76,11 +84,11 @@
     .home-page .card h2 {
             font-size: 1.5rem;
             margin-bottom: 12px;
-            color: #1e293b;
+            color: var(--home-card-title);
         }
 
     .home-page .card p {
-            color: #64748b;
+            color: var(--home-card-text);
             line-height: 1.6;
             margin-bottom: 20px;
         }
@@ -94,14 +102,14 @@
             padding: 8px 0;
             padding-left: 28px;
             position: relative;
-            color: #475569;
+            color: var(--home-card-li);
         }
 
     .home-page .card-features li::before {
     content: "✓";
     position: absolute;
     left: 0;
-    color: #3b82f6;
+    color: var(--home-link);
     font-weight: bold;
 }
 
@@ -109,8 +117,8 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
-    color: white;
+    background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+    color: #ffffff;
             padding: 14px 28px;
             border-radius: 10px;
             font-size: 1rem;
@@ -125,8 +133,8 @@
     .home-page .footer {
             margin-top: 50px;
             text-align: center;
-            color: white;
-            opacity: 0.8;
+            color: var(--home-text);
+            opacity: 0.75;
         }
 
         @media (max-width: 500px) {
