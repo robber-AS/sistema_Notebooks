@@ -92,6 +92,8 @@ const API = {
   deleteItemLoan: (id) => request(`item-loans/${id}`, 'DELETE'),
 
   getDashboard: () => request('reports?tipo=dashboard'),
+
+  limpezaTeste: () => request('limpeza-teste', 'POST', { confirm: true }),
 };
 
 export default API;

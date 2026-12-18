@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import API from '../api';
 import ConfirmModal from '../components/ConfirmModal';
 import ThemeToggle from '../components/ThemeToggle';
+import LimpezaTesteModal from '../components/LimpezaTesteModal';
 import { BarsIcon, DashboardIcon, FileIcon, LaptopIcon, LogoutIcon, MenuIcon, PackageIcon, ReturnIcon, UserIcon, UsersIcon } from '../components/Icons';
 import Dashboard from '../sections/Dashboard';
 import Notebooks from '../sections/Notebooks';
@@ -30,6 +31,7 @@ export default function Admin() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [store, setStore] = useState({ notebooks: [], teachers: [], loans: [], returns: [], items: [], itemLoans: [], dashboard: null });
   const [confirm, setConfirm] = useState(null);
+  const [limpezaOpen, setLimpezaOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -127,6 +129,9 @@ export default function Admin() {
           </div>
           <div className="header-right">
             <ThemeToggle />
+            <button className="btn btn-danger" onClick={() => setLimpezaOpen(true)} title="Limpar dados de teste">
+              Limpeza de Teste
+            </button>
             <span className="user-info">
               <UserIcon />
               <span>{localStorage.getItem('usuario') || 'admin'}</span>
@@ -145,6 +150,11 @@ export default function Admin() {
       </main>
 
       <ConfirmModal confirm={confirm} onClose={() => setConfirm(null)} />
+      <LimpezaTesteModal
+        open={limpezaOpen}
+        onClose={() => setLimpezaOpen(false)}
+        onFinished={() => refresh()}
+      />
     </div>
   );
 }

@@ -14,6 +14,7 @@ const returnRoutes = require('./routes/returns');
 const reportRoutes = require('./routes/reports');
 const itemRoutes = require('./routes/items');
 const itemLoanRoutes = require('./routes/itemLoans');
+const limpezaRoutes = require('./routes/limpeza');
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -62,6 +63,7 @@ app.use('/api/returns', authenticate, returnRoutes);
 app.use('/api/reports', authenticate, reportRoutes);
 app.use('/api/items', authenticate, itemRoutes);
 app.use('/api/item-loans', authenticate, itemLoanRoutes);
+app.use('/api/limpeza-teste', authenticate, limpezaRoutes);
 
 // ============================================================
 // ROTA 404
