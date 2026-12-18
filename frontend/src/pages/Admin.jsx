@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import API from '../api';
 import ConfirmModal from '../components/ConfirmModal';
+import ThemeToggle from '../components/ThemeToggle';
 import { BarsIcon, DashboardIcon, FileIcon, LaptopIcon, LogoutIcon, MenuIcon, PackageIcon, ReturnIcon, UserIcon, UsersIcon } from '../components/Icons';
 import Dashboard from '../sections/Dashboard';
 import Notebooks from '../sections/Notebooks';
@@ -86,7 +87,7 @@ export default function Admin() {
     <div className="app-container">
       <aside className={'sidebar' + (sidebarOpen ? ' active' : '')}>
         <div className="sidebar-header">
-          <LaptopIcon size={40} stroke="#f97316" />
+          <LaptopIcon size={40} stroke="var(--primary)" />
           <h2>ROBTEC</h2>
         </div>
 
@@ -125,6 +126,7 @@ export default function Admin() {
             <h1>{current.title}</h1>
           </div>
           <div className="header-right">
+            <ThemeToggle />
             <span className="user-info">
               <UserIcon />
               <span>{localStorage.getItem('usuario') || 'admin'}</span>
