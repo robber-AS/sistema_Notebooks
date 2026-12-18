@@ -1,8 +1,16 @@
+import { useState } from 'react';
 import { BarsIcon, ClockIcon, DownloadIcon, FileIcon, LaptopIcon } from '../components/Icons';
 import exportReport from '../utils/exportReport';
-import { formatDate, getConditionClass, getStatus, getStatusLabel, truncateText } from '../utils/format';
+import { formatDate, getConditionClass, getStatus, getStatusLabel, truncateText, todayISO } from '../utils/format';
 
 const DAY = 1000 * 60 * 60 * 24;
+
+const PERIODOS = [
+  { value: 'all', label: 'Todos' },
+  { value: 'weekly', label: 'Semanal (7 dias)' },
+  { value: 'biweekly', label: 'Quinzenal (15 dias)' },
+  { value: 'monthly', label: 'Mensal (30 dias)' },
+];
 
 function StatList({ entries, empty = 'Nenhum dado disponível' }) {
   if (entries.length === 0) return <p className="empty-state">{empty}</p>;
@@ -23,13 +31,33 @@ function countBy(items, keyFn) {
   return counts;
 }
 
+function filtrarPorPeriodo(items, periodo, campoData = 'data_saida') {
+  if (periodo === 'all') return items;
+  const hoje = new Date(todayISO());
+  let dias = 0;
+  if (periodo === 'weekly') dias = 7;
+  else if (periodo === 'biweekly') dias = 15;
+  else if (periodo === 'monthly') dias = 30;
+  const limite = new Date(hoje);
+  limite.setDate(limite.getDate() - dias);
+  return items.filter((i) => {
+    const d = i[campoData];
+    if (!d) return false;
+    return new Date(d) >= limite;
+  });
+}
+
 export default function Reports({ store }) {
   const { notebooks, loans, returns } = store;
+  const [periodo, setPeriodo] = useState('all');
   const now = new Date();
 
+  const loansFiltrados = filtrarPorPeriodo(loans, periodo);
+  const returnsFiltrados = filtrarPorPeriodo(returns, periodo, 'data_devolucao');
+
   const states = Object.entries(countBy(notebooks, (n) => n.estado));
-  const byTeacher = Object.entries(countBy(loans, (l) => l.professor_nome)).sort((a, b) => b[1] - a[1]);
-  const overdue = loans
+  const byTeacher = Object.entries(countBy(loansFiltrados, (l) => l.professor_nome)).sort((a, b) => b[1] - a[1]);
+  const overdue = loansFiltrados
     .filter((l) => getStatus(l) === 'overdue')
     .slice(0, 5)
     .map((l) => [
@@ -38,7 +66,7 @@ export default function Reports({ store }) {
       { color: 'var(--danger)' },
     ]);
   const monthly = Object.entries(
-    countBy(loans, (l) => {
+    countBy(loansFiltrados, (l) => {
       const d = new Date(l.data_saida);
       return `${d.getMonth() + 1}/${d.getFullYear()}`;
     })
@@ -61,9 +89,17 @@ export default function Reports({ store }) {
     <section className="content-section active">
       <div className="section-header">
         <h2>Relatórios</h2>
-        <button className="btn btn-primary" onClick={() => exportReport({ ...store })}>
-          <DownloadIcon /> Exportar Relatório
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--info-text)' }}>Período:</label>
+          <select className="filter-select" value={periodo} onChange={(e) => setPeriodo(e.target.value)}>
+            {PERIODOS.map((p) => (
+              <option key={p.value} value={p.value}>{p.label}</option>
+            ))}
+          </select>
+          <button className="btn btn-primary" onClick={() => exportReport({ ...store })}>
+            <DownloadIcon /> Exportar Relatório
+          </button>
+        </div>
       </div>
 
       <div className="reports-grid">
@@ -88,7 +124,7 @@ export default function Reports({ store }) {
               </tr>
             </thead>
             <tbody>
-              {returns.map((r) => (
+              {returnsFiltrados.map((r) => (
                 <tr key={r.id}>
                   <td>{r.id}</td>
                   <td>{r.notebook_nome || 'N/A'}</td>
@@ -98,9 +134,9 @@ export default function Reports({ store }) {
                   <td title={r.observacoes || ''}>{truncateText(r.observacoes, 40)}</td>
                 </tr>
               ))}
+              {returnsFiltrados.length === 0 && <p className="empty-state">Nenhuma devolução registrada no período selecionado</p>}
             </tbody>
           </table>
-          {returns.length === 0 && <p className="empty-state">Nenhuma devolução registrada</p>}
         </div>
       </div>
 
@@ -114,7 +150,7 @@ export default function Reports({ store }) {
               </tr>
             </thead>
             <tbody>
-              {loans.map((l) => {
+              {loansFiltrados.map((l) => {
                 const s = getStatus(l);
                 const end = l.data_devolucao ? new Date(l.data_devolucao) : now;
                 const duration = Math.ceil((end - new Date(l.data_saida)) / DAY);
@@ -130,9 +166,9 @@ export default function Reports({ store }) {
                   </tr>
                 );
               })}
+              {loansFiltrados.length === 0 && <p className="empty-state">Nenhum dado disponível no período selecionado</p>}
             </tbody>
           </table>
-          {loans.length === 0 && <p className="empty-state">Nenhum dado disponível</p>}
         </div>
       </div>
     </section>
